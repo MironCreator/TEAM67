@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Щелкунчик: Снежный рубеж</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #141a24;
+            color: #f7fafc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        #game-container {
+            position: relative;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+            border: 4px solid #5c3a21;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            background: #2b3a4a;
+            cursor: crosshair;
+        }
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.88);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+        .hidden { display: none !important; }
+        h1 { color: #fbd38d; font-size: 36px; margin-bottom: 10px; text-shadow: 2px 2px 6px #000; }
+        p { font-size: 16px; max-width: 620px; line-height: 1.5; color: #e2e8f0; }
+        .controls-box {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 25px;
+            border-radius: 10px;
+            margin: 15px 0;
+            text-align: left;
+            font-size: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .controls-box li { margin: 8px 0; }
+        button.main-btn {
+            background: linear-gradient(to bottom, #e53e3e, #c53030);
+            color: white;
+            border: 2px solid #feb2b2;
+            padding: 14px 36px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px 15px rgba(229, 62, 62, 0.4);
+            transition: transform 0.1s;
+        }
+        button.main-btn:hover { transform: scale(1.05); }
+        #hud {
+            position: absolute;
+            top: 12px; left: 15px; right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 16px;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 1px 1px 3px #000;
+            background: rgba(15, 23, 42, 0.72);
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.15);
+            z-index: 5;
+        }
+        .hud-controls {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+        .hud-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: background 0.15s;
+        }
+        .hud-btn:hover { background: rgba(255, 255, 255, 0.28); }
+        #boss-banner {
+            position: absolute;
+            top: 65px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(197, 48, 48, 0.92);
+            color: #fefcbf;
+            padding: 8px 24px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 17px;
+            border: 2px solid #f6e05e;
+            pointer-events: none;
+            z-index: 5;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            white-space: nowrap;
+        }
+        #cheat-panel {
+            position: absolute;
+            top: 62px;
+            left: 15px;
+            background: rgba(15, 23, 42, 0.92);
+            border: 2px solid #facc15;
+            border-radius: 8px;
+            padding: 8px 12px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            z-index: 6;
+            font-size: 13px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+        }
+        .cheat-btn {
+            background: #2b6cb0;
+            color: white;
+            border: 1px solid #90cdf4;
+            padding: 4px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .cheat-btn:hover { background: #3182ce; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="1200" height="500"></canvas>
+    
+    <div id="hud" class="hidden">
+        <div>🎄 Ёлка: <span id="hp-val">100</span>% (грызут: <span id="gnaw-val">0</span>/5)</div>
+        <div>❄️ Снег: <span id="snow-val">35</span></div>
+        <div>👑 Волна: <span id="wave-val">1</span>/3</div>
+        <div>⭐ Очки: <span id="score-val">0</span></div>
+        <div class="hud-controls">
+            <button id="pause-btn" class="hud-btn" onclick="togglePause()">⏸️ Пауза</button>
+            <button id="music-btn" class="hud-btn" onclick="toggleMusic()">🔊 Музыка</button>
+        </div>
+    </div>
+
+    <div id="cheat-panel" class="hidden">
+        <span style="color:#facc15; font-weight:bold;">🛠️ ЧИТЫ (C):</span>
+        <button class="cheat-btn" onclick="cheatSnow()">[1] +500 Снега</button>
+        <button class="cheat-btn" onclick="cheatHeal()">[2] Лечить ёлку</button>
+        <button class="cheat-btn" onclick="cheatKillAll()">[3] Снести волну</button>
+        <button class="cheat-btn" onclick="cheatNextWave()">[4] След. волна</button>
+    </div>
+
+    <div id="boss-banner" class="hidden">⚠️ ИДЁТ МЫШИНЫЙ КОРОЛЬ! ⚠️</div>
+
+    <div id="pause-screen" class="overlay hidden">
+        <h1>⏸️ Пауза</h1>
+        <p>Игра приостановлена. Нажмите кнопку ниже или клавишу <b>Esc / P</b>, чтобы вернуться в бой.</p>
+        <button class="main-btn" onclick="togglePause()">Продолжить</button>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <h1>🎄 Щелкунчик: Снежный рубеж</h1>
+        <p>Защитите праздничную ёлку от 3 волн мышей! Если 5 мышей одновременно начнут грызть ёлку — она падёт.</p>
+        <div class="controls-box">
+            <strong>Управление:</strong>
+            <ul>
+                <li><b>Мышка</b> (или <b>WASD / Стрелки</b>) — бегать и собирать снег.</li>
+                <li><b>ЛКМ</b> (или <b>Пробел</b>) — бросить снежный ком (5 снега).</li>
+                <li><b>ПКМ</b> (или <b>E</b>) — поставить ледяную стену (10 снега).</li>
+                <li><b>Колёсико</b> (или <b>Q</b>) — разлить лужу (8 снега). <b>Esc / P</b> — пауза. <b>C</b> — читы.</li>
+            </ul>
+        </div>
+        <button class="main-btn" onclick="startGame()">Играть</button>
+    </div>
+
+    <div id="end-screen" class="overlay hidden">
+        <h1 id="end-title">Победа!</h1>
+        <p id="end-desc">Вы отбили атаку Мышиного короля и Королевы-мыши!</p>
+        <p style="font-size: 22px; color: #fbd38d;">Итоговый счёт: <span id="final-score">0</span></p>
+        <button class="main-btn" onclick="startGame()">Сыграть ещё раз</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let musicEnabled = true;
+let musicInterval = null;
+let noteIndex = 0;
+
+const melodyNotes = [
+    { f: 659.25, d: 0.25 }, { f: 523.25, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 783.99, d: 0.25 },
+    { f: 622.25, d: 0.5 },  { f: 659.25, d: 0.5 },
+    { f: 587.33, d: 0.25 }, { f: 587.33, d: 0.25 }, { f: 587.33, d: 0.5 },
+    { f: 523.25, d: 0.25 }, { f: 523.25, d: 0.25 }, { f: 523.25, d: 0.5 },
+    { f: 493.88, d: 0.25 }, { f: 659.25, d: 0.25 }, { f: 523.25, d: 0.25 }, { f: 659.25, d: 0.25 },
+    { f: 493.88, d: 0.5 },  { f: 329.63, d: 0.5 }
+];
+
+function playMusicNote(freq, duration) {
+    if (!musicEnabled || (gameState !== 'PLAYING' && gameState !== 'FIREWORKS')) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+function startMusic() {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (musicInterval) clearInterval(musicInterval);
+    noteIndex = 0;
+    musicInterval = setInterval(() => {
+        if ((gameState === 'PLAYING' || gameState === 'FIREWORKS') && musicEnabled) {
+            const note = melodyNotes[noteIndex];
+            playMusicNote(note.f, note.d);
+            noteIndex = (noteIndex + 1) % melodyNotes.length;
+        }
+    }, 320);
+}
+
+
+function toggleMusic() {
+    musicEnabled = !musicEnabled;
+    document.getElementById('music-btn').innerText = musicEnabled ? '🔊 Музыка' : '🔇 Без звука';
+}
+
+function togglePause() {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        document.getElementById('pause-screen').classList.remove('hidden');
+        document.getElementById('pause-btn').innerText = '▶️ Продолжить';
+    } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        document.getElementById('pause-screen').classList.add('hidden');
+        document.getElementById('pause-btn').innerText = '⏸️ Пауза';
+        requestAnimationFrame(gameLoop);
+    }
+}
+
+function playSound(freq, type, duration) {
+    if (!musicEnabled || gameState !== 'PLAYING' && gameState !== 'FIREWORKS') return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+let gameState = 'MENU';
+let score = 0;
+let treeHp = 100;
+let snowCount = 35;
+let wave = 1;
+let enemiesToSpawn = 0;
+let spawnTimer = 0;
+let frameCount = 0;
+let bannerTimer = 0;
+let snowSectorIndex = 0;
+let cheatsOpen = false;
+let kingDefeated = false;
+let queenDefeated = false;
+let fireworksTimer = 0;
+
+
+const player = { x: 160, y: 250, size: 22, speed: 5.5, walkCycle: 0 };
+const mouse = { x: 160, y: 250, active: false };
+const keys = {};
+
+let snowflakes = [];
+let bgSnow = [];
+let snowballs = [];
+let walls = [];
+let puddles = [];
+let enemies = [];
+let particles = [];
+let giftsOnFloor = [];
+let collectedGifts = [];
+let giftsToSpawnInWave = 0;
+let giftSpawnTimer = 0;
+
+const fireplace = { x: Math.round(canvas.width / 2 - 70), y: 0, width: 140, height: 500 };
+
+function toggleCheats() {
+    if (gameState !== 'PLAYING' && gameState !== 'PAUSED') return;
+    cheatsOpen = !cheatsOpen;
+    const panel = document.getElementById('cheat-panel');
+    if (cheatsOpen) {
+        panel.classList.remove('hidden');
+    } else {
+        panel.classList.add('hidden');
+    }
+}
+
+function cheatSnow() {
+    snowCount += 500;
+    playSound(800, 'sine', 0.15);
+    updateHud();
+}
+
+function cheatHeal() {
+    treeHp = 100;
+    enemies.forEach(e => {
+        if (e.gnawing) {
+            e.gnawing = false;
+            e.x = 120;
+        }
+    });
+    playSound(600, 'triangle', 0.2);
+    updateHud();
+}
+
+function cheatKillAll() {
+    enemies.forEach(e => {
+        spawnParticles(e.x, e.y, '#facc15', 14);
+        score += 50;
+    });
+    enemies = [];
+    enemiesToSpawn = 0;
+    playSound(200, 'sawtooth', 0.25);
+    updateHud();
+}
+
+function cheatNextWave() {
+    enemies = [];
+    enemiesToSpawn = 0;
+    if (wave < 3) {
+        startWave(wave + 1);
+    } else {
+        endGame(true);
+    }
+    updateHud();
+}
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        mouse.active = false;
+    }
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+            togglePause();
+            return;
+        }
+    }
+    if (e.code === 'KeyC') {
+        toggleCheats();
+        return;
+    }
+    if (cheatsOpen) {
+        if (e.code === 'Digit1') cheatSnow();
+        if (e.code === 'Digit2') cheatHeal();
+        if (e.code === 'Digit3') cheatKillAll();
+        if (e.code === 'Digit4') cheatNextWave();
+    }
+    if (gameState !== 'PLAYING') return;
+    if (e.code === 'Space') throwSnowball();
+    if (e.code === 'KeyE') buildWall();
+    if (e.code === 'KeyQ') makePuddle();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+    mouse.active = true;
+});
+
+canvas.addEventListener('mousedown', e => {
+    if (gameState !== 'PLAYING') return;
+    if (e.button === 0) throwSnowball();
+    if (e.button === 2) buildWall();
+    if (e.button === 1) {
+        e.preventDefault();
+        makePuddle();
+    }
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+for (let i = 0; i < 45; i++) {
+    bgSnow.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 2.5,
+        speed: 0.5 + Math.random() * 1.2
+    });
+}
+
+function seedInitialLeftSnow() {
+    for (let i = 0; i < 26; i++) {
+        snowflakes.push({
+            x: 105 + Math.random() * (canvas.width * 0.4 - 105),
+            y: 165 + Math.random() * (canvas.height - 230),
+            vy: 0,
+            targetY: 0,
+            grounded: true,
+            meltTimer: 750 + Math.random() * 200
+        });
+    }
+    for (let i = 0; i < 8; i++) {
+        snowflakes.push({
+            x: canvas.width * 0.45 + Math.random() * (canvas.width * 0.5),
+            y: 165 + Math.random() * (canvas.height - 230),
+            vy: 0,
+            targetY: 0,
+            grounded: true,
+            meltTimer: 550
+        });
+    }
+}
+
+function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('boss-banner').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('pause-btn').innerText = '⏸️ Пауза';
+    
+    kingDefeated = false;
+    queenDefeated = false;
+    fireworksTimer = 0;
+    score = 0;
+    treeHp = 100;
+    snowCount = 35;
+    wave = 1;
+    player.x = 160;
+    player.y = 250;
+    mouse.x = 160;
+    mouse.y = 250;
+    
+    snowflakes = [];
+    snowballs = [];
+    walls = [];
+    puddles = [];
+    enemies = [];
+    particles = [];
+    giftsOnFloor = [];
+    collectedGifts = [];
+
+    seedInitialLeftSnow();
+    startWave(1);
+    gameState = 'PLAYING';
+    playSound(440, 'triangle', 0.3);
+    startMusic();
+    requestAnimationFrame(gameLoop);
+}
+
+function showBanner(text) {
+    const banner = document.getElementById('boss-banner');
+    banner.innerText = text;
+    banner.classList.remove('hidden');
+    bannerTimer = 200;
+}
+
+function spawnEscortVFormation(leaderId, leaderX, leaderY, count, hp, speed, size, role) {
+    for (let idx = 0; idx < count; idx++) {
+        let side = (idx % 2 === 0) ? -1 : 1;
+        let rank = Math.floor(idx / 2) + 1;
+        let offsetX = rank * 34;
+        let offsetY = side * rank * 25;
+        let ey = Math.max(75, Math.min(canvas.height - 35, leaderY + offsetY));
+        enemies.push({
+            x: leaderX + offsetX,
+            y: ey,
+            hp: hp,
+            maxHp: hp,
+            speed: speed,
+            size: size,
+            role: role,
+            leaderId: leaderId,
+            vOffsetX: offsetX,
+            vOffsetY: offsetY,
+            gnawing: false,
+            gnawTimer: 180,
+            slipTimer: 0,
+            anim: idx * 0.4
+        });
+    }
+}
+
+function startWave(w) {
+    wave = w;
+    giftsToSpawnInWave = 3;
+    giftSpawnTimer = 180;
+    if (w === 1) {
+        enemiesToSpawn = 25;
+        spawnTimer = 60;
+        showBanner('🐭 ВОЛНА 1: МАЛЕНЬКИЕ МЫШИ!');
+    } else if (w === 2) {
+        enemiesToSpawn = 0;
+        let kingX = canvas.width + 45;
+        let kingY = canvas.height / 2 + 20;
+        enemies.push({
+            id: 'king',
+            x: kingX,
+            y: kingY,
+            hp: 10,
+            maxHp: 10,
+            speed: 0.65,
+            size: 36,
+            role: 'KING',
+            gnawing: false,
+            gnawTimer: 180,
+            slipTimer: 0,
+            anim: 0
+        });
+        spawnEscortVFormation('king', kingX, kingY, 15, 3, 0.65, 21, 'MEDIUM');
+        showBanner('👑 ВОЛНА 2: МЫШИНЫЙ КОРОЛЬ И СВИТА!');
+        playSound(140, 'sawtooth', 0.5);
+    } else if (w === 3) {
+        enemiesToSpawn = 0;
+        let queenX = canvas.width + 55;
+        let queenY = canvas.height / 2 + 20;
+        enemies.push({
+            id: 'queen',
+            x: queenX,
+            y: queenY,
+            hp: 15,
+            maxHp: 15,
+            speed: 0.55,
+            size: 44,
+            role: 'QUEEN',
+            gnawing: false,
+            gnawTimer: 180,
+            slipTimer: 0,
+            anim: 0
+        });
+        spawnEscortVFormation('queen', queenX, queenY, 10, 3, 0.55, 20, 'MEDIUM');
+        showBanner('👸 ВОЛНА 3: КОРОЛЕВА-МЫШЬ И СВИТА!');
+        playSound(180, 'sawtooth', 0.6);
+    }
+}
+
+
+function throwSnowball() {
+    if (snowCount >= 5) {
+        snowCount -= 5;
+        snowballs.push({ x: player.x + 22, y: player.y, r: 12, speed: 9 });
+        playSound(320, 'sine', 0.15);
+    }
+}
+
+function buildWall() {
+    if (snowCount >= 10) {
+        snowCount -= 10;
+        walls.push({ x: player.x + 32, y: player.y - 32, w: 22, h: 64, hp: 100 });
+        playSound(180, 'square', 0.2);
+    }
+}
+
+function makePuddle() {
+    if (snowCount >= 8) {
+        snowCount -= 8;
+        puddles.push({ x: player.x + 35, y: player.y, r: 38, life: 650 });
+        playSound(520, 'sine', 0.2);
+    }
+}
+
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 6,
+            vy: (Math.random() - 0.5) * 6,
+            r: 2 + Math.random() * 3,
+            color: color,
+            life: 20 + Math.random() * 15
+        });
+    }
+}
+
+function launchFireworkBurst(x, y) {
+    const colors = ['#facc15', '#f43f5e', '#38bdf8', '#4ade80', '#c084fc', '#fb923c', '#ffffff'];
+    const c1 = colors[Math.floor(Math.random() * colors.length)];
+    const c2 = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 42; i++) {
+        let angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.15;
+        let speed = 2.2 + Math.random() * 4.8;
+        particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 2.5 + Math.random() * 2.5,
+            color: i % 2 === 0 ? c1 : c2,
+            life: 40 + Math.random() * 25,
+            gravity: 0.06
+        });
+    }
+    playSound(520 + Math.random() * 380, 'triangle', 0.22);
+}
+
+
+function startVictoryFireworks() {
+    gameState = 'FIREWORKS';
+    fireworksTimer = 190;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('cheat-panel').classList.add('hidden');
+    showBanner('🎆 ПОБЕДА! КОРОЛЬ И КОРОЛЕВА ПОВЕРЖЕНЫ! 🎆');
+    launchFireworkBurst(canvas.width * 0.3, canvas.height * 0.35);
+    launchFireworkBurst(canvas.width * 0.7, canvas.height * 0.3);
+    launchFireworkBurst(canvas.width * 0.5, canvas.height * 0.25);
+}
+
+function updateFireworks() {
+    frameCount++;
+    fireworksTimer--;
+
+    bgSnow.forEach(s => {
+        s.y += s.speed;
+        s.x += Math.sin(frameCount * 0.02 + s.y * 0.05) * 0.5;
+        if (s.y > canvas.height) { s.y = -5; s.x = Math.random() * canvas.width; }
+    });
+
+    if (fireworksTimer % 18 === 0 && fireworksTimer > 20) {
+        let fx = 90 + Math.random() * (canvas.width - 180);
+        let fy = 60 + Math.random() * (canvas.height - 200);
+        launchFireworkBurst(fx, fy);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.gravity) p.vy += p.gravity;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    if (fireworksTimer <= 0) {
+        endGame(true);
+    }
+}
+
+
+function updateHud() {
+    let gnawingCount = enemies.filter(e => e.gnawing).length;
+    treeHp = Math.max(0, Math.round(((5 - gnawingCount) / 5) * 100));
+    document.getElementById('hp-val').innerText = treeHp;
+    document.getElementById('gnaw-val').innerText = gnawingCount;
+    document.getElementById('snow-val').innerText = snowCount;
+    document.getElementById('wave-val').innerText = wave;
+    document.getElementById('score-val').innerText = score;
+}
+
+function update() {
+    frameCount++;
+
+    if (bannerTimer > 0) {
+        bannerTimer--;
+        if (bannerTimer === 0) document.getElementById('boss-banner').classList.add('hidden');
+    }
+
+    let moving = false;
+    let dx = 0;
+    let dy = 0;
+
+    if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+    if (dx !== 0 || dy !== 0) {
+        let len = Math.hypot(dx, dy);
+        player.x += (dx / len) * player.speed;
+        player.y += (dy / len) * player.speed;
+        moving = true;
+    } else if (mouse.active) {
+        let dist = Math.hypot(mouse.x - player.x, mouse.y - player.y);
+        if (dist > 6) {
+            player.x += ((mouse.x - player.x) / dist) * Math.min(player.speed, dist * 0.16);
+            player.y += ((mouse.y - player.y) / dist) * Math.min(player.speed, dist * 0.16);
+            moving = true;
+        }
+    }
+
+    player.x = Math.max(95, Math.min(canvas.width - 45, player.x));
+   player.y = Math.max(165, Math.min(canvas.height - 65, player.y));
+
+    if (moving) player.walkCycle += 0.25;
+
+    bgSnow.forEach(s => {
+        s.y += s.speed;
+        s.x += Math.sin(frameCount * 0.02 + s.y * 0.05) * 0.5;
+        if (s.y > canvas.height) { s.y = -5; s.x = Math.random() * canvas.width; }
+    });
+
+    if (Math.random() < 0.24) {
+        const cols = 4;
+        const rows = 3;
+        const sector = snowSectorIndex % (cols * rows);
+        snowSectorIndex++;
+        const col = sector % cols;
+        const row = Math.floor(sector / cols);
+
+        const minX = 100 + col * ((canvas.width - 135) / cols);
+        const maxX = minX + ((canvas.width - 135) / cols);
+        const minY = 165 + row * ((canvas.height - 230) / rows);
+        const maxY = minY + ((canvas.height - 230) / rows);
+
+        snowflakes.push({
+            x: minX + Math.random() * (maxX - minX),
+            y: -10,
+            vy: 1.4 + Math.random() * 1.4,
+            targetY: minY + Math.random() * (maxY - minY),
+            grounded: false,
+            meltTimer: 480
+        });
+    }
+
+
+    for (let i = snowflakes.length - 1; i >= 0; i--) {
+        let s = snowflakes[i];
+        if (!s.grounded) {
+            s.y += s.vy;
+            if (s.y >= s.targetY) {
+                s.y = s.targetY;
+                s.grounded = true;
+            }
+        } else {
+            let inWarmZone = (s.x > fireplace.x && s.x < fireplace.x + fireplace.width);
+            s.meltTimer -= inWarmZone ? 3 : 1;
+            if (s.meltTimer <= 0) {
+                snowflakes.splice(i, 1);
+                continue;
+            }
+        }
+        let distToPlayer = Math.hypot(player.x - s.x, player.y - s.y);
+        if (distToPlayer < 85) {
+            s.x += (player.x - s.x) * 0.14;
+            s.y += (player.y - s.y) * 0.14;
+        }
+        if (distToPlayer < player.size + 14) {
+            snowCount += 2;
+            score += 5;
+            spawnParticles(s.x, s.y, '#ffffff', 4);
+            snowflakes.splice(i, 1);
+            playSound(620, 'sine', 0.04);
+        }
+    }
+
+    for (let i = snowballs.length - 1; i >= 0; i--) {
+        let b = snowballs[i];
+        b.x += b.speed;
+        b.r += 0.04;
+        if (b.x > canvas.width) snowballs.splice(i, 1);
+    }
+
+    for (let i = walls.length - 1; i >= 0; i--) {
+        let w = walls[i];
+        if (w.x > fireplace.x && w.x < fireplace.x + fireplace.width) {
+            w.hp -= 0.15;
+        }
+        if (w.hp <= 0) {
+            spawnParticles(w.x + w.w/2, w.y + w.h/2, '#90cdf4', 10);
+            walls.splice(i, 1);
+        }
+    }
+
+    for (let i = puddles.length - 1; i >= 0; i--) {
+        puddles[i].life--;
+        if (puddles[i].life <= 0) puddles.splice(i, 1);
+    }
+
+    // Спавн до 3 подарков за волну на игровой дорожке
+    if (giftsToSpawnInWave > 0) {
+        giftSpawnTimer--;
+        if (giftSpawnTimer <= 0) {
+            const giftColors = [
+                { box: '#dc2626', ribbon: '#facc15' },
+                { box: '#2563eb', ribbon: '#ffffff' },
+                { box: '#16a34a', ribbon: '#f43f5e' },
+                { box: '#9333ea', ribbon: '#fde047' }
+            ];
+            const palette = giftColors[Math.floor(Math.random() * giftColors.length)];
+            giftsOnFloor.push({
+                x: 150 + Math.random() * (canvas.width - 240),
+                y: 175 + Math.random() * (canvas.height - 245),
+                life: 480, // лежит 8 секунд (60 кадров * 8)
+                boxColor: palette.box,
+                ribbonColor: palette.ribbon,
+                bobOffset: Math.random() * Math.PI * 2
+            });
+            giftsToSpawnInWave--;
+            giftSpawnTimer = 360 + Math.floor(Math.random() * 180);
+        }
+    }
+
+    // Обновление подарков на полу (таймер исчезновения и подбор игроком)
+    for (let i = giftsOnFloor.length - 1; i >= 0; i--) {
+        let g = giftsOnFloor[i];
+        g.life--;
+        if (g.life <= 0) {
+            spawnParticles(g.x, g.y, '#94a3b8', 6);
+            giftsOnFloor.splice(i, 1);
+            continue;
+        }
+        if (Math.hypot(player.x - g.x, player.y - g.y) < player.size + 18) {
+            score += 100;
+            collectedGifts.push({ boxColor: g.boxColor, ribbonColor: g.ribbonColor });
+            spawnParticles(g.x, g.y, '#facc15', 18);
+            playSound(784, 'triangle', 0.12);
+            setTimeout(() => playSound(1046.5, 'triangle', 0.18), 90);
+            giftsOnFloor.splice(i, 1);
+        }
+    }
+
+    if (wave === 1 && enemiesToSpawn > 0) {
+        spawnTimer--;
+        if (spawnTimer <= 0) {
+            enemies.push({
+                x: canvas.width + 20,
+                y: 170 + Math.random() * (canvas.height - 240),
+                hp: 1,
+                maxHp: 1,
+                speed: 1.4 + Math.random() * 0.5,
+                size: 13,
+                role: 'SMALL',
+                gnawing: false,
+                gnawTimer: 180,
+                slipTimer: 0,
+                anim: Math.random() * 10
+            });
+            enemiesToSpawn--;
+            spawnTimer = 64;
+        }
+    }
+
+    if (enemiesToSpawn === 0 && enemies.length === 0) {
+        if (wave < 3) {
+            startWave(wave + 1);
+        } else {
+            endGame(true);
+            return;
+        }
+    }
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        let e = enemies[i];
+        e.anim += 0.2;
+
+        if (e.gnawing) {
+            e.gnawTimer--;
+            if (e.gnawTimer <= 0) {
+                spawnParticles(e.x, e.y, '#f87171', 16);
+                playSound(240, 'square', 0.15);
+                enemies.splice(i, 1);
+                continue;
+            }
+        } else {
+            let onPuddle = puddles.some(p => Math.hypot(e.x - p.x, e.y - p.y) < p.r);
+            if (onPuddle) e.slipTimer = 25;
+
+            let hitWall = walls.find(w => e.x - e.size < w.x + w.w && e.x + e.size > w.x && e.y > w.y && e.y < w.y + w.h);
+            
+            if (hitWall) {
+                hitWall.hp -= (e.role === 'KING' || e.role === 'QUEEN') ? 1.2 : 0.5;
+            } else if (e.slipTimer > 0) {
+                e.slipTimer--;
+                e.y += Math.sin(e.slipTimer) * 3.5;
+                e.y = Math.max(75, Math.min(canvas.height - 30, e.y));
+            } else if (e.leaderId) {
+                let leader = enemies.find(l => l.id === e.leaderId && !l.gnawing);
+                if (leader) {
+                    let targetX = leader.x + e.vOffsetX;
+                    let targetY = Math.max(75, Math.min(canvas.height - 30, leader.y + e.vOffsetY));
+                    e.x += (targetX - e.x) * 0.08 - e.speed * 0.2;
+                    e.y += (targetY - e.y) * 0.08;
+                } else {
+                    e.x -= e.speed * 1.15;
+                }
+            } else {
+                e.x -= e.speed;
+            }
+
+            if (e.x <= 75) {
+                e.x = 75;
+                e.gnawing = true;
+                e.gnawTimer = 180;
+                playSound(120, 'sawtooth', 0.2);
+            }
+        }
+
+        for (let j = snowballs.length - 1; j >= 0; j--) {
+            let b = snowballs[j];
+            if (Math.hypot(e.x - b.x, e.y - b.y) < e.size + b.r) {
+                e.hp -= 1;
+                if (!e.gnawing) {
+                    e.x += (e.role === 'KING' || e.role === 'QUEEN') ? 4 : 12;
+                }
+                spawnParticles(b.x, b.y, '#ebf8ff', 10);
+                snowballs.splice(j, 1);
+                playSound(160, 'sawtooth', 0.1);
+                break;
+            }
+        }
+
+        if (e.hp <= 0) {
+            let isKing = e.role === 'KING';
+            let isQueen = e.role === 'QUEEN';
+            let isBoss = isKing || isQueen;
+            if (isKing) kingDefeated = true;
+            if (isQueen) queenDefeated = true;
+
+            score += isBoss ? 1000 : (e.role === 'MEDIUM' ? 100 : 40);
+            spawnParticles(e.x, e.y, isBoss ? '#ecc94b' : '#cbd5e0', isBoss ? 35 : 12);
+            enemies.splice(i, 1);
+
+            if (isBoss) {
+                for (let k = enemies.length - 1; k >= 0; k--) {
+                    if (enemies[k].role === 'MEDIUM') {
+                        spawnParticles(enemies[k].x, enemies[k].y, '#facc15', 18);
+                        score += 50;
+                        enemies.splice(k, 1);
+                    }
+                }
+                playSound(300, 'triangle', 0.35);
+
+                if (kingDefeated && queenDefeated) {
+                    updateHud();
+                    startVictoryFireworks();
+                    return;
+                }
+                break;
+            }
+            continue;
+        }
+}
+
+    let gnawingCount = enemies.filter(e => e.gnawing).length;
+    treeHp = Math.max(0, Math.round(((5 - gnawingCount) / 5) * 100));
+
+    if (gnawingCount >= 5) {
+        treeHp = 0;
+        updateHud();
+        endGame(false);
+        return;
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    updateHud();
+}
+
+function drawRoom() {
+    // 1. Верхняя стена (делаем глубже — 155px, чтобы камин целиком выходил из-под верхней плашки)
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, canvas.width, 155);
+
+    // 2. Игровая дорожка (пол) — стала заметно уже (от y = 155 до y = 445)
+    ctx.fillStyle = '#3e2723';
+    ctx.fillRect(0, 155, canvas.width, canvas.height - 210);
+    ctx.strokeStyle = '#2d1b18';
+    ctx.lineWidth = 2;
+    for (let y = 185; y < canvas.height - 55; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+    }
+
+    // 3. Нижний плинтус/бордюр (сужает дорожку снизу)
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(0, canvas.height - 55, canvas.width, 7);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, canvas.height - 48, canvas.width, 48);
+
+    // 4. Окно справа на стене
+    const winX = canvas.width - 175;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(winX, 58, 120, 74);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(winX, 58, 120, 74);
+    ctx.beginPath();
+    ctx.moveTo(winX + 60, 58); ctx.lineTo(winX + 60, 132);
+    ctx.moveTo(winX, 95); ctx.lineTo(winX + 120, 95);
+    ctx.stroke();
+
+    // 5. Камин строго по центру всей длины поля
+    fireplace.width = 140;
+    fireplace.x = Math.round(canvas.width / 2 - fireplace.width / 2);
+    const fx = fireplace.x;
+    const fw = fireplace.width;
+
+    // Тёплое свечение от камина на дорожке
+    let warmGrad = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+    warmGrad.addColorStop(0, 'rgba(237, 137, 54, 0.03)');
+    warmGrad.addColorStop(0.5, 'rgba(251, 146, 60, 0.3)');
+    warmGrad.addColorStop(1, 'rgba(237, 137, 54, 0.03)');
+    ctx.fillStyle = warmGrad;
+    ctx.fillRect(fx, 155, fw, canvas.height - 210);
+
+    // Кирпичный корпус камина (ниже плашки HUD, полностью на виду)
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(fx + 10, 56, fw - 20, 99);
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(fx + 10, 56, fw - 20, 99);
+
+    // Деревянная каминная полка
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(fx + 2, 50, fw - 4, 12);
+
+    // Топка камина
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.arc(fx + fw / 2, 155, 38, Math.PI, 0);
+    ctx.fill();
+
+    // Яркий огонь в камине
+    let flicker = Math.sin(frameCount * 0.2) * 4;
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(fx + fw / 2 - 26, 155);
+    ctx.quadraticCurveTo(fx + fw / 2, 98 + flicker, fx + fw / 2 + 26, 155);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(fx + fw / 2 - 15, 155);
+    ctx.quadraticCurveTo(fx + fw / 2, 114 - flicker, fx + fw / 2 + 15, 155);
+    ctx.fill();
+
+    // 6. Ёлка сделана ниже и компактнее (масштаб 0.68), чтобы флаг сверху был полностью виден
+    let treeScale = Math.max(0.32, (treeHp / 100) * 0.68);
+    ctx.save();
+    ctx.translate(48, 442);
+    ctx.scale(treeScale, treeScale);
+    ctx.translate(-48, -442);
+
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(40, 430, 16, 35);
+    const tiers = [
+        { y: 435, w: 65, h: 110 },
+        { y: 350, w: 55, h: 100 },
+        { y: 270, w: 45, h: 90 },
+        { y: 195, w: 35, h: 80 },
+        { y: 130, w: 25, h: 70 }
+    ];
+    tiers.forEach(t => {
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.moveTo(48 - t.w, t.y);
+        ctx.lineTo(48, t.y - t.h);
+        ctx.lineTo(48 + t.w, t.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+
+    // Флаг Казахстана на макушке ёлки (крупный и хорошо читаемый)
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(48, 65);
+    ctx.lineTo(48, 22);
+    ctx.stroke();
+
+    ctx.fillStyle = '#00afca';
+    ctx.fillRect(49, 23, 38, 23);
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(49, 23, 38, 23);
+
+    // Золотой орнамент слева на флаге
+    ctx.fillStyle = '#fec50c';
+    ctx.fillRect(51.5, 25.5, 3, 18);
+
+    // Солнце и парящий орёл в центре флага
+    ctx.beginPath();
+    ctx.arc(70, 34, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fec50c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(63, 40);
+    ctx.quadraticCurveTo(70, 38, 77, 40);
+    ctx.stroke();
+
+    // Крупные шаныраки на ветвях
+    const shanyraks = [
+        { x: 32, y: 408 }, { x: 64, y: 398 },
+        { x: 36, y: 328 }, { x: 60, y: 318 },
+        { x: 41, y: 248 }, { x: 55, y: 178 }
+    ];
+    shanyraks.forEach(s => {
+        const r = 10;
+        ctx.fillStyle = 'rgba(20, 83, 45, 0.85)';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r - 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(s.x - r + 2, s.y - 2.5);
+        ctx.lineTo(s.x + r - 2, s.y - 2.5);
+        ctx.moveTo(s.x - r + 2, s.y + 2.5);
+        ctx.lineTo(s.x + r - 2, s.y + 2.5);
+        ctx.moveTo(s.x - 2.5, s.y - r + 2);
+        ctx.lineTo(s.x - 2.5, s.y + r - 2);
+        ctx.moveTo(s.x + 2.5, s.y - r + 2);
+        ctx.lineTo(s.x + 2.5, s.y + r - 2);
+        ctx.stroke();
+    });
+
+    // Собранные подарки складываются горкой под ёлкой
+    const giftSlots = [
+        { x: 14, y: 447, w: 20, h: 18 },
+        { x: 60, y: 447, w: 20, h: 18 },
+        { x: 37, y: 449, w: 20, h: 16 },
+        { x: 22, y: 431, w: 18, h: 16 },
+        { x: 52, y: 431, w: 18, h: 16 },
+        { x: 38, y: 416, w: 17, h: 15 },
+        { x: 8,  y: 450, w: 16, h: 15 },
+        { x: 74, y: 450, w: 16, h: 15 },
+        { x: 39, y: 402, w: 15, h: 14 }
+    ];
+    collectedGifts.forEach((gift, idx) => {
+        const slot = giftSlots[idx % giftSlots.length];
+        ctx.fillStyle = gift.boxColor;
+        ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+
+        // Вертикальная и горизонтальная ленточки
+        ctx.fillStyle = gift.ribbonColor;
+        ctx.fillRect(slot.x + slot.w / 2 - 2, slot.y, 4, slot.h);
+        ctx.fillRect(slot.x, slot.y + slot.h / 2 - 1.5, slot.w, 3);
+    });
+
+    ctx.restore();
+}
+
+function drawNutcracker(x, y) {
+    let bob = Math.abs(Math.sin(player.walkCycle)) * 3;
+    
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 22, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x - 8, y + 10 - bob, 6, 12);
+    ctx.fillRect(x + 2, y + 10 + bob * 0.5, 6, 12);
+
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.roundRect(x - 11, y - 6 - bob, 22, 18, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(x - 7, y - 2 - bob, 14, 2);
+    ctx.fillRect(x - 7, y + 3 - bob, 14, 2);
+    ctx.fillRect(x - 9, y + 8 - bob, 18, 3);
+
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(x, y - 14 - bob, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f87171';
+    ctx.beginPath();
+    ctx.arc(x + 4, y - 12 - bob, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(x + 5, y - 16 - bob, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(x - 16, y - 21 - bob);
+    ctx.lineTo(x + 16, y - 21 - bob);
+    ctx.lineTo(x + 8, y - 33 - bob);
+    ctx.lineTo(x - 8, y - 33 - bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(x, y - 26 - bob, 3, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawMouse(e) {
+    let x = e.x;
+    let y = e.y;
+    let r = e.size;
+    let wobble = e.gnawing ? Math.sin(frameCount * 0.8) * 3 : Math.sin(e.anim) * 2;
+    let isKing = e.role === 'KING';
+    let isQueen = e.role === 'QUEEN';
+    let isBoss = isKing || isQueen;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 0.7, r * 0.9, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = isQueen ? '#f43f5e' : '#f472b6';
+    ctx.lineWidth = isBoss ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r * 0.8, y);
+    ctx.quadraticCurveTo(x + r * 1.4, y - 10 + wobble, x + r * 1.7, y + wobble);
+    ctx.stroke();
+
+    ctx.fillStyle = isQueen ? '#a855f7' : (isKing ? '#6b21a8' : (e.role === 'MEDIUM' ? '#475569' : '#64748b'));
+    ctx.beginPath();
+    ctx.ellipse(x, y + wobble * 0.3, r, r * 0.75, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isBoss ? '#3b0764' : '#334155';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (isQueen) {
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.3, y);
+        ctx.lineTo(x + r * 0.9, y - r * 0.45);
+        ctx.quadraticCurveTo(x + r * 1.15, y, x + r * 0.9, y + r * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#be185d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fdf2f8';
+        for (let b = 0; b < 5; b++) {
+            ctx.beginPath();
+            ctx.arc(x - r * 0.45 + b * 4, y + r * 0.25 + b * 2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    ctx.fillStyle = isQueen ? '#c084fc' : (isKing ? '#7e22ce' : '#94a3b8');
+    ctx.beginPath();
+    ctx.arc(x - r * 0.3, y - r * 0.65, r * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbcfe8';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.3, y - r * 0.65, r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isQueen) {
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.2, y - r * 0.95);
+        ctx.lineTo(x - r * 0.45, y - r * 1.15);
+        ctx.lineTo(x - r * 0.45, y - r * 0.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.2, y - r * 0.95);
+        ctx.lineTo(x + r * 0.05, y - r * 1.15);
+        ctx.lineTo(x + r * 0.05, y - r * 0.8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(x - r * 0.65, y + r * 0.15, r * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.95, y + 2, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isQueen ? '#38bdf8' : (isKing ? '#fef08a' : '#ef4444');
+    ctx.beginPath();
+    ctx.arc(x - r * 0.55, y - r * 0.15, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isQueen) {
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.55, y - r * 0.25);
+        ctx.lineTo(x - r * 0.42, y - r * 0.42);
+        ctx.moveTo(x - r * 0.48, y - r * 0.22);
+        ctx.lineTo(x - r * 0.32, y - r * 0.35);
+        ctx.stroke();
+    }
+
+    if (isBoss) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(x - 14, y - r * 0.75);
+        ctx.lineTo(x - 14, y - r * 1.15);
+        ctx.lineTo(x - 7, y - r * 0.95);
+        ctx.lineTo(x, y - r * 1.25);
+        ctx.lineTo(x + 7, y - r * 0.95);
+        ctx.lineTo(x + 14, y - r * 1.15);
+        ctx.lineTo(x + 14, y - r * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (isQueen) {
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.arc(x, y - r * 0.95, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    if (e.gnawing) {
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText('ГРЫЗЁТ!', x - 24, y - r - 18);
+    } else if (e.hp < e.maxHp || isBoss) {
+        let barW = isBoss ? 64 : 28;
+        let barH = isBoss ? 7 : 4;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x - barW / 2, y - r - 14, barW, barH);
+        ctx.fillStyle = isBoss ? '#facc15' : '#22c55e';
+        ctx.fillRect(x - barW / 2, y - r - 14, barW * Math.max(0, e.hp / e.maxHp), barH);
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawRoom();
+
+    puddles.forEach(p => {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.r, p.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+
+    snowflakes.forEach(s => {
+        if (s.grounded) {
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 7, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.ellipse(s.x, s.y, 7, 2.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+
+    walls.forEach(w => {
+        let alpha = Math.max(0.35, w.hp / 100);
+        ctx.fillStyle = `rgba(186, 230, 253, ${alpha})`;
+        ctx.beginPath();
+        ctx.roundRect(w.x, w.y, w.w, w.h, 5);
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+
+    snowballs.forEach(b => {
+        let grad = ctx.createRadialGradient(b.x - 3, b.y - 3, 2, b.x, b.y, b.r);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    drawNutcracker(player.x, player.y);
+    // Отрисовка подарков на полу (мигают перед исчезновением)
+    giftsOnFloor.forEach(g => {
+        if (g.life < 120 && Math.floor(g.life / 8) % 2 === 0) return;
+        const bounce = Math.sin(frameCount * 0.1 + g.bobOffset) * 2.5;
+        const gx = g.x - 12;
+        const gy = g.y - 11 + bounce;
+
+        // Тень на полу
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.y + 12, 13, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Коробка
+        ctx.fillStyle = g.boxColor;
+        ctx.beginPath();
+        ctx.roundRect(gx, gy, 24, 22, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Ленточки и бантик сверху
+        ctx.fillStyle = g.ribbonColor;
+        ctx.fillRect(gx + 10, gy, 4, 22);
+        ctx.fillRect(gx, gy + 9, 24, 4);
+        ctx.beginPath();
+        ctx.arc(g.x - 3, gy - 2, 3.5, 0, Math.PI * 2);
+        ctx.arc(g.x + 3, gy - 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    enemies.forEach(e => drawMouse(e));
+
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    bgSnow.forEach(s => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function gameLoop() {
+    if (gameState === 'PLAYING') {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    } else if (gameState === 'FIREWORKS') {
+        updateFireworks();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+}
+
+
+function endGame(win) {
+    gameState = 'END';
+    if (musicInterval) clearInterval(musicInterval);
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('cheat-panel').classList.add('hidden');
+    document.getElementById('boss-banner').classList.add('hidden');
+    document.getElementById('end-screen').classList.remove('hidden');
+    document.getElementById('end-title').innerText = win ? '🎉 Победа!' : '💔 Ёлка сгрызена!';
+    document.getElementById('end-desc').innerText = win 
+        ? 'Вы одолели Мышиного короля и Королеву-мышь!' 
+        : '5 мышей одновременно добрались до ёлки и сгрызли её!';
+    document.getElementById('final-score').innerText = score;
+}
+
+
+</script>
+
+</body>
+</html>
